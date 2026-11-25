@@ -9,7 +9,7 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
   static DEFAULT_OPTIONS = {
     id: 'beavers-beyond-parser',
     window: { title: 'Import Adventures from D&D Beyond', resizable: true },
-    position: { width: 480, height: 460 },
+    position: { width: 480, height: 'auto' as const },
     actions: {
       import: ImportAdventureWindow._onImport,
     },
@@ -21,11 +21,28 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
 
   private static _instance: ImportAdventureWindow | null = null;
 
-  static open(): void {
+  /**
+   * The same window serves both imports: an adventure goes into the world (opened from the
+   * Journal sidebar), a sourcebook into compendiums (opened from the Compendium sidebar).
+   */
+  private _sourcebook = false;
+
+  static open({ sourcebook = false }: { sourcebook?: boolean } = {}): void {
+    const open = ImportAdventureWindow._instance;
+    if (open?._importing) return void open.render({ force: true }); // keep the running import's view
+    // The other kind of import gets a fresh window, so title and content always match.
+    if (open && open._sourcebook !== sourcebook) void open.close();
     if (!ImportAdventureWindow._instance) {
       ImportAdventureWindow._instance = new ImportAdventureWindow();
     }
+    ImportAdventureWindow._instance._sourcebook = sourcebook;
     void ImportAdventureWindow._instance.render({ force: true });
+  }
+
+  get title(): string {
+    return this._sourcebook
+      ? 'Import Sourcebook from D&D Beyond'
+      : 'Import Adventure from D&D Beyond';
   }
 
   async _prepareContext(_options: object): Promise<object> {
@@ -50,7 +67,7 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
 
     const aiEnabled = AiLookup.isAvailable() && AiLookup.isEnabled() && AiLookup.isConfigured();
     const aiCost = aiEnabled ? estimateCost(20, 50) : null;
-    return { proxyUrl, proxyAvailable, aiCost };
+    return { proxyUrl, proxyAvailable, aiCost, sourcebook: this._sourcebook };
   }
 
   async close(options?: object): Promise<this> {
@@ -89,17 +106,24 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
 
   static async _onImport(this: ImportAdventureWindow): Promise<void> {
     const url = (this.element.querySelector('.bbp-url-input') as HTMLInputElement).value.trim();
-    if (!url) return void ui.notifications?.warn('Enter a D&D Beyond adventure URL first.');
+    if (!url) return void ui.notifications?.warn('Enter a D&D Beyond URL first.');
 
     if (this._importing) return;
     this._setImporting(true);
     try {
-      const { chapters, journals, pages, actorsCreated, aiStats } = await importAdventure(url, {
+      const result = await importAdventure(url, {
+        compendium: this._sourcebook,
         onProgress: (msg, fraction) => {
           this._setStatus(msg);
           if (fraction !== undefined) this._setProgress(fraction);
         },
       });
+
+      const { chapters, journals, pages, actorsCreated, aiStats } = result;
+      const c = result.compendium?.counts;
+      const compendiumPart = c
+        ? ` | Compendium: ${c.classes} class(es), ${c.subclasses} subclass(es), ${c.features} feature(s), ${c.species} species, ${c.backgrounds} background(s), ${c.feats} feat(s), ${c.items} item(s), ${c.spells} spell(s)`
+        : '';
 
       const iconPart =
         aiStats.iconSuggest + aiStats.iconMiss > 0
@@ -110,7 +134,7 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
           ? ` | AI: ${aiStats.calls} calls, ${aiStats.match} semantic match, ${aiStats.patch} patched${iconPart}`
           : '';
       this._setStatus(
-        `Done — ${chapters} chapter(s), ${journals} journal(s), ${pages} page(s), ${actorsCreated} actor(s)${aiPart}.`,
+        `Done — ${chapters} chapter(s), ${journals} journal(s), ${pages} page(s), ${actorsCreated} actor(s)${compendiumPart}${aiPart}.`,
       );
     } catch (err: any) {
       this._setStatus(`Error: ${err.message}`);

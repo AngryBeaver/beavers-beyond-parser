@@ -45,6 +45,8 @@ export class NpcBuilder {
   static async build(
     chapters: ParsedChapter[],
     onProgress?: ProgressFn,
+    /** Create the actors in the compendium this returns instead of the world; asked only when there are actors. */
+    actorPack?: () => Promise<string>,
   ): Promise<{
     monsterPathToActorId: Map<string, string>;
     spellNameToItemId: Map<string, string>;
@@ -87,8 +89,9 @@ export class NpcBuilder {
     if (monsterRefMap.size === 0) {
       return { monsterPathToActorId, spellNameToItemId: emptySpellMap, aiStats, actorsCreated: 0 };
     }
+    const pack = actorPack ? await actorPack() : undefined;
 
-    const dndBeyondFolderId = await findOrCreateDndBeyondActorFolder();
+    const dndBeyondFolderId = pack ? null : await findOrCreateDndBeyondActorFolder();
     const pendingCreations: Array<{ originalHref: string; sb: ParsedStatBlock }> = [];
 
     // Looking the monsters up is the first fifth of this step, building them the rest.
@@ -127,11 +130,23 @@ export class NpcBuilder {
     );
 
     const totalActors = pendingCreations.length;
+    let created = 0;
     for (let i = 0; i < totalActors; i++) {
       const { originalHref, sb } = pendingCreations[i];
       const fraction = 0.2 + (i / totalActors) * 0.8;
       const itemProgress = onProgress ? (msg: string) => onProgress(msg, fraction) : undefined;
       onProgress?.(`Building actors: ${sb.name}…`, fraction);
+      // The stat block may carry another name than the link that led here; importing the same
+      // book again must not add the creature a second time.
+      const inPack = pack
+        ? ((await (game.packs as any).get(pack)?.getIndex()) as any)?.find(
+            (e: any) => e.name === sb.name,
+          )
+        : null;
+      if (inPack) {
+        monsterPathToActorId.set(originalHref, `Compendium.${pack}.Actor.${inPack._id}`);
+        continue;
+      }
       await localizeImages(sb, originalHref);
       const actor = (await Actor.create(
         (await buildActorData(
@@ -141,9 +156,11 @@ export class NpcBuilder {
           itemProgress,
           aiStats,
         )) as any,
+        pack ? { pack } : {},
       )) as Actor | null | undefined;
       if (actor?.id) {
-        monsterPathToActorId.set(originalHref, `Actor.${actor.id}`);
+        created++;
+        monsterPathToActorId.set(originalHref, actor.uuid);
       }
     }
 
@@ -151,7 +168,7 @@ export class NpcBuilder {
       monsterPathToActorId,
       spellNameToItemId,
       aiStats,
-      actorsCreated: pendingCreations.length,
+      actorsCreated: created,
     };
   }
 

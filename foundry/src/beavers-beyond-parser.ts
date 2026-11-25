@@ -105,6 +105,20 @@ Hooks.on('renderJournalDirectory', (_app: unknown, html: unknown) => {
   actionButtons.appendChild(btn);
 });
 
+// "Import Sourcebook" button in the Compendium sidebar header
+Hooks.on('renderCompendiumDirectory', (_app: unknown, html: unknown) => {
+  if (!game.user?.isGM) return;
+  const root = html instanceof HTMLElement ? html : (html as any)?.[0];
+  const actionButtons = root?.querySelector?.('.header-actions.action-buttons');
+  if (!actionButtons || actionButtons.querySelector('.bbp-sourcebook-import')) return;
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.classList.add('bbp-sourcebook-import');
+  btn.innerHTML = '<i class="fa-solid fa-book-atlas"></i><span>Import Sourcebook</span>';
+  btn.addEventListener('click', () => ImportAdventureWindow.open({ sourcebook: true }));
+  actionButtons.appendChild(btn);
+});
+
 // "Import Items" button in the Items sidebar header
 Hooks.on('renderItemDirectory', (_app: unknown, html: unknown) => {
   if (!game.user?.isGM) return;

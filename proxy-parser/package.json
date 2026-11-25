@@ -5,7 +5,10 @@
   "type": "module",
   "scripts": {
     "start": "tsx --env-file=.env src/index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "docker:up": "docker compose -f ../beyond-parser-compose.yml up -d --build",
+    "docker:down": "docker compose -f ../beyond-parser-compose.yml down",
+    "docker:logs": "docker compose -f ../beyond-parser-compose.yml logs -f"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",

@@ -3,7 +3,8 @@ import { ImageStore } from './ImageStore.js';
 import { importFolder } from './ImportFolders.js';
 
 interface JournalData {
-  journalId: string;
+  /** UUID of the journal entry; differs between world and compendium journals. */
+  journalUuid: string;
   anchorToPageId: Map<string, string>;
 }
 
@@ -26,6 +27,8 @@ export interface JournalBuildOptions {
   itemPathToUuid?: Map<string, string>;
   /** Folder below `beyond/` the journal images are copied to; images stay remote when omitted. */
   imageEntity?: string;
+  /** Create the journals in this compendium instead of the world. */
+  pack?: string;
   onProgress?: ProgressFn;
 }
 
@@ -37,14 +40,25 @@ export class JournalBuilder {
     chapters: ParsedChapter[],
     monsterPathToActorId: Map<string, string>,
     spellNameToItemId: Map<string, string> = new Map(),
-    { itemPathToUuid, imageEntity, onProgress }: JournalBuildOptions = {},
+    { itemPathToUuid, imageEntity, pack, onProgress }: JournalBuildOptions = {},
   ): Promise<{ journals: number; pages: number }> {
-    const folder = (await Folder.create({
-      name: adventureTitle,
-      type: 'JournalEntry',
-      folder: await importFolder('JournalEntry'),
-      color: '#5b4a2e',
-    })) as Folder;
+    // A book's compendium holds exactly that book: importing it again replaces its journals.
+    if (pack) {
+      const index = await (game.packs as any).get(pack).getIndex();
+      const ids = Array.from(index as Iterable<any>, (e) => e._id);
+      if (ids.length) await (JournalEntry as any).deleteDocuments(ids, { pack });
+    }
+
+    // In a compendium the journals sit at the top level, as in the official books; in the
+    // world they get a folder named after the adventure.
+    const folder = pack
+      ? null
+      : ((await Folder.create({
+          name: adventureTitle,
+          type: 'JournalEntry',
+          folder: await importFolder('JournalEntry'),
+          color: '#5b4a2e',
+        })) as Folder);
 
     // Pass 1: create JournalEntries with 2-digit prefix, pre-generate page IDs
     const created: Array<{
@@ -55,17 +69,20 @@ export class JournalBuilder {
 
     for (let i = 0; i < chapters.length; i++) {
       const chapter = chapters[i];
-      const journal = (await JournalEntry.create({
-        name: `${String(i + 1).padStart(2, '0')} - ${chapter.title}`,
-        folder: folder?.id ?? null,
-        sort: (i + 1) * 100,
-      })) as JournalEntry;
+      const journal = (await JournalEntry.create(
+        {
+          name: `${String(i + 1).padStart(2, '0')} - ${chapter.title}`,
+          folder: folder?.id ?? null,
+          sort: (i + 1) * 100,
+        },
+        pack ? { pack } : {},
+      )) as JournalEntry;
       if (!journal) continue;
       const pageIds = chapter.pages.map(() => foundry.utils.randomID());
       created.push({ journal, chapter, pageIds });
     }
 
-    // Build slug → { journalId, anchor→pageId } for link rewriting.
+    // Build slug → { journalUuid, anchor→pageId } for link rewriting.
     // anchorToPageId covers:
     //   • H2 headings (become page-name anchors via normalizeAnchor(page.name))
     //   • Every [id] attribute found anywhere in the page content HTML
@@ -85,7 +102,7 @@ export class JournalBuilder {
           if (id) anchorToPageId.set(normalizeAnchor(id), pageIds[i]);
         }
       });
-      slugToData.set(chapter.slug, { journalId: journal.id, anchorToPageId });
+      slugToData.set(chapter.slug, { journalUuid: journal.uuid, anchorToPageId });
     }
 
     // Pass 2: create pages with pre-assigned IDs and rewritten links.
@@ -96,9 +113,8 @@ export class JournalBuilder {
       if (chapter.pages.length === 0) continue;
       const chapterData = slugToData.get(chapter.slug);
       const pages = [];
-      for (let i = 0; i < chapter.pages.length; i++) {
-        const page = chapter.pages[i];
-        let content = rewriteLinks(page.content, {
+      const render = async (html: string): Promise<string> => {
+        const content = rewriteLinks(html, {
           slugToData,
           monsterPathToActorId,
           spellNameToItemId,
@@ -106,21 +122,37 @@ export class JournalBuilder {
           findRule: findDnd5eRule,
           currentChapterData: chapterData,
         });
+        return imageEntity ? ImageStore.localizeHtml(content, imageEntity, imageClaims) : content;
+      };
+      for (let i = 0; i < chapter.pages.length; i++) {
+        const page = chapter.pages[i];
         if (imageEntity) {
           onProgress?.(
             `Copying images: ${chapter.title} — ${page.name}…`,
             (created.findIndex((c) => c.chapter === chapter) + i / chapter.pages.length) /
               created.length,
           );
-          content = await ImageStore.localizeHtml(content, imageEntity, imageClaims);
         }
-        pages.push({
-          _id: pageIds[i],
-          name: page.name || `Page ${i + 1}`,
-          type: 'text',
-          sort: (i + 1) * 100,
-          text: { content, format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.HTML },
-        });
+        const content = await render(page.content);
+        const common = { _id: pageIds[i], name: page.name || `Page ${i + 1}`, sort: (i + 1) * 100 };
+        if (page.item) {
+          // dnd5e's class and subclass pages show the item's table and features themselves
+          const subclass = page.item.subclassIntro ? await render(page.item.subclassIntro) : '';
+          pages.push({
+            ...common,
+            type: page.item.type,
+            system: {
+              item: page.item.uuid,
+              description: { value: content, ...(subclass ? { subclass } : {}) },
+            },
+          });
+        } else {
+          pages.push({
+            ...common,
+            type: 'text',
+            text: { content, format: CONST.JOURNAL_ENTRY_PAGE_FORMATS.HTML },
+          });
+        }
       }
       // keepId: the links written above point at the pre-generated page ids
       await JournalEntryPage.createDocuments(pages, { parent: journal, keepId: true });
@@ -299,8 +331,8 @@ export function rewriteLinks(html: string, ctx: LinkContext): string {
   const pageLink = (data: JournalData, pageId: string | undefined, text: string): Text =>
     doc.createTextNode(
       pageId
-        ? `@UUID[JournalEntry.${data.journalId}.JournalEntryPage.${pageId}]{${text}}`
-        : `@UUID[JournalEntry.${data.journalId}]{${text}}`,
+        ? `@UUID[${data.journalUuid}.JournalEntryPage.${pageId}]{${text}}`
+        : `@UUID[${data.journalUuid}]{${text}}`,
     );
 
   /** Find an anchor in the current chapter first, then anywhere in the adventure. */

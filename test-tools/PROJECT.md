@@ -143,7 +143,7 @@ Then hit **F5** in the browser to reload the Foundry client.
 Manual build if needed:
 ```powershell
 cd C:\ssc\beavers-beyond-parser\foundry
-npm run build
+pnpm build
 ```
 
 > Note: changes to `module.json` (e.g. `"socket": true`) require a **full Foundry server restart**,

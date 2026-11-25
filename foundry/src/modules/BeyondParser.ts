@@ -1,4 +1,5 @@
 import { ParsedAdventure, ChapterStub, ParsedChapter, ParsedPage, MonsterRef } from '../types.js';
+import { normalizeArticle } from './sourcebook/Article.js';
 
 export class BeyondParser {
   static parseToc(html: string, url: string): ParsedAdventure {
@@ -16,12 +17,24 @@ export class BeyondParser {
     } catch {}
 
     const stubs: ChapterStub[] = [];
-    for (const a of Array.from(doc.querySelectorAll('.compendium-toc-full-text h3 a'))) {
-      const href = a.getAttribute('href');
-      if (!href) continue;
+    // Every page the table of contents links to, in order. Sourcebooks nest pages (one per
+    // class under "Character Options"), and most entries are anchors into a page already listed.
+    const seen = new Set<string>();
+    for (const a of Array.from(doc.querySelectorAll('.compendium-toc-full-text a[href]'))) {
+      let page: URL;
+      try {
+        page = new URL(a.getAttribute('href') ?? '', base);
+      } catch {
+        continue;
+      }
+      const isAnchor = !!page.hash;
+      page.hash = '';
+      if (!page.pathname.includes('/sources/') || seen.has(page.pathname)) continue;
+      seen.add(page.pathname);
       stubs.push({
-        title: a.textContent?.trim() ?? '',
-        url: new URL(href, base).href,
+        // an anchor link is named after its section, not after the page
+        title: isAnchor ? (page.pathname.split('/').pop() ?? '') : (a.textContent?.trim() ?? ''),
+        url: page.href,
       });
     }
 
@@ -36,6 +49,8 @@ export class BeyondParser {
       doc.querySelector('[class*="content-container"]') ??
       doc.querySelector('main article') ??
       doc.body;
+    // Newer books wrap the chapter title in a decorative block; the pages start at the title.
+    normalizeArticle(contentRoot);
 
     const pages: ParsedPage[] = [];
     const statBlocks: MonsterRef[] = [];
@@ -97,7 +112,7 @@ export class BeyondParser {
       ? (canonical.split('/').filter(Boolean).pop() ?? slugify(chapterTitle))
       : slugify(chapterTitle);
 
-    return { title: chapterTitle, slug, pages, statBlocks };
+    return { title: chapterTitle, slug, pages, statBlocks, html: contentRoot.innerHTML };
   }
 }
 

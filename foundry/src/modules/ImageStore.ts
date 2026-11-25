@@ -85,7 +85,8 @@ export function sourceEntity(url: string, title: string): string {
  * by every spell of that school and therefore stored once instead of once per spell.
  */
 export function spellImageTarget(spellName: string, url: string): { entity: string; name: string } {
-  if (/\/spell-schools\//i.test(url)) return { entity: 'spells/schools', name: imageBaseName(url) };
+  if (/\/spell-school(s|-icons)\//i.test(url))
+    return { entity: 'spells/schools', name: imageBaseName(url) };
   return { entity: `spells/${slugify(spellName) || 'unknown'}`, name: 'icon' };
 }
 

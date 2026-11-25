@@ -16,10 +16,11 @@
     "bench:ai": "node bench-ai.mjs"
   },
   "dependencies": {
-    "beavers-voice-transcript-client": "file:../../beavers-ai-assistant/client",
+    "beavers-voice-transcript-client": "file:../../beavers-discord-transcript/client",
     "socket.io-client": "^4.8.1"
   },
+  "packageManager": "pnpm@10.33.0",
   "devDependencies": {
-    "puppeteer-core": "^25.12.0"
+    "puppeteer-core": "^25.11.0"
   }
 }

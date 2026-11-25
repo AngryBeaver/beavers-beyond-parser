@@ -77,7 +77,11 @@ export function buildItemData(parsed: ParsedItem): Record<string, unknown> {
       ...(subtype ? { type: { value: subtype } } : {}),
       ...(magical
         ? {
+            // dnd5e 6 keeps a list (an item can come in several rarities), older versions one value
             rarity: RARITY.find(([re]) => re.test(meta))?.[1] ?? '',
+            rarities: RARITY.filter(([re]) => re.test(meta))
+              .map(([, key]) => key)
+              .slice(0, 1),
             attunement: /requires attunement/.test(meta) ? 'required' : '',
             properties: ['mgc'],
           }

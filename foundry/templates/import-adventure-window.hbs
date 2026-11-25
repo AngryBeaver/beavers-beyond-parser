@@ -2,10 +2,15 @@
 
   {{#if proxyAvailable}}
   <div class="form-group">
-    <label>D&amp;D Beyond Adventure URL</label>
+    <label>D&amp;D Beyond {{#if sourcebook}}Sourcebook{{else}}Adventure{{/if}} URL</label>
     <input type="url" class="bbp-url-input"
-      placeholder="https://www.dndbeyond.com/sources/cm">
+      placeholder="https://www.dndbeyond.com/sources/dnd/{{#if sourcebook}}tcoe{{else}}cm{{/if}}">
   </div>
+  {{#if sourcebook}}
+  <p class="hint">The book is imported into its own compendium folder, laid out like an official book: its text, classes and subclasses, species and backgrounds, feats, spells, equipment and actors. Character creation and level-up then offer them. Importing a book again updates it.</p>
+  {{else}}
+  <p class="hint">The adventure is imported into the world: journals, and the actors, spells and items it uses. For a rules book, use Import Sourcebook in the Compendium sidebar instead.</p>
+  {{/if}}
   {{else}}
   <div class="bbp-info-box">
     <i class="fa-solid fa-circle-info"></i>
@@ -59,7 +64,7 @@
 
   {{#if proxyAvailable}}
   <button type="button" data-action="import" class="bbp-full-btn">
-    <i class="fas fa-file-import"></i> Import Adventure
+    <i class="fas fa-file-import"></i> Import {{#if sourcebook}}Sourcebook{{else}}Adventure{{/if}}
   </button>
   {{/if}}
 

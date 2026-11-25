@@ -37,12 +37,13 @@ pnpm devbuild     # into the Foundry modules folder set as "devDir" in foundry/p
 pnpm test
 ```
 
-Run the proxy from source instead of the published image:
+Run the proxy from source instead of the published image (details in [proxy-parser/README.md](./proxy-parser/README.md)):
 
 ```bash
-cp proxy-parser/.env.example proxy-parser/.env   # then fill in COBALT_SESSION
-pnpm build:proxy
-docker compose -f beyond-parser-compose.yml up -d
+cd proxy-parser
+cp .env.example .env   # then fill in COBALT_SESSION
+pnpm docker:up         # build + start via docker compose, using proxy-parser/.env
+pnpm docker:down       # stop it
 ```
 
 ## Releasing a new version

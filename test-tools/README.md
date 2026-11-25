@@ -4,10 +4,10 @@ Node.js scripts for validating and debugging the beavers-beyond-parser monster i
 
 ## Prerequisites
 
-- Foundry VTT running at `http://localhost:14363` with the `beavers-beyond-parser` and `beavers-ai-assistant` modules active, world "starter" loaded.
+- Foundry VTT running at `http://localhost:14363` with the `beavers-beyond-parser`, `beavers-voice-transcript` (socket API) and `beavers-ai-assistant` (AI matching) modules active, world "starter" loaded.
 - Proxy service running at `http://localhost:3001` with a valid CobaltSession (fetches D&D Beyond pages).
 - Node.js 18+.
-- Dependencies installed: `npm install` (run once from this directory).
+- Dependencies installed: `pnpm install` (run once from this directory).
 
 ## Setup
 
@@ -99,3 +99,12 @@ These scripts drive a running Foundry world in headless Chrome. Put a GM user in
 
 The runs only ever write inside the importer's own folders (`dndbeyond` for actors and journals,
 `dndBeyond` for items) and the `beyond/` image directory.
+
+### Sourcebooks
+
+| Script | What it does |
+|---|---|
+| `run-adventure.mjs --label <name> --compendium <url>` | Imports a sourcebook into its own compendium folder (text, Character Classes, Feats, Spells, Equipment, Actors), laid out like the official book modules. Importing again updates in place. |
+| `check-compendium.mjs <book slug> [--class fighter] [--subclass "Rune Knight"]` | Shows the layout of a book's compendiums, what the level-up dialogs offer from it, and takes a subclass on a temporary level 3 character to see that its features are granted. |
+| `analyze-book.mjs <url>` | Lists the subclasses, class features and feats the chapter parser finds, without Foundry. |
+| `delete-run.mjs --label <name>` | Deletes the world folders of one labelled test run, and nothing else. |

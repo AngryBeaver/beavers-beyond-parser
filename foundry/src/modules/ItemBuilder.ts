@@ -11,12 +11,12 @@ import { buildItemData, parseItemPage } from './ItemPageParser.js';
  * Key for comparing spell names. Stat blocks write "Heroes’ Feast", link slugs give
  * "heroes feast", compendiums have "Heroes' Feast", and footnoted spells end in "*".
  */
-function looseName(name: string): string {
+export function looseName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
 /** Name for a spell created from a stat block reference ("mage armor*" → "Mage Armor"). */
-function displayName(name: string): string {
+export function displayName(name: string): string {
   return name
     .replace(/[*]+$/, '')
     .trim()
@@ -305,6 +305,59 @@ async function importAllSpellsInternal(
 
 // ── World item creation ───────────────────────────────────────────────────────
 
+/** Item data for a spell no compendium has, from whatever its D&D Beyond page gave us. */
+export async function buildSpellData(
+  name: string,
+  parsed: ParsedSpell | undefined,
+): Promise<Record<string, unknown>> {
+  const activation = parseSpellActivation(parsed?.castingTime ?? '');
+  const range = parseSpellRange(parsed?.range ?? '');
+  const area = parseSpellArea(parsed?.range ?? '');
+  const duration = parseSpellDuration(parsed?.duration ?? '');
+
+  const properties = new Set<string>(parsed?.components ?? []);
+  if (parsed?.concentration) properties.add('concentration');
+  if (parsed?.ritual) properties.add('ritual');
+
+  const activity = buildSpellActivity(
+    parsed?.attackSave ?? '',
+    parsed?.damageEffect ?? '',
+    activation,
+  );
+
+  let img = '';
+  if (parsed?.imageUrl) {
+    const target = spellImageTarget(name, parsed.imageUrl);
+    img = await ImageStore.store(target.entity, target.name, parsed.imageUrl);
+  }
+
+  return {
+    // a name taken from the spell's page is already written properly
+    name: /[A-Z]/.test(name) ? name.replace(/[*]+$/, '').trim() : displayName(name),
+    type: 'spell',
+    ...(img ? { img } : {}),
+    system: {
+      level: parsed?.level ?? 0,
+      school: parsed?.school ?? 'evo',
+      description: { value: parsed?.description ?? '' },
+      activation,
+      range,
+      duration,
+      materials: { value: parsed?.materialDesc ?? '', consumed: false, cost: 0, supply: 0 },
+      properties: [...properties],
+      ...(area
+        ? {
+            target: {
+              template: { type: area.type, size: String(area.size), units: area.units },
+              affects: {},
+            },
+          }
+        : {}),
+      ...(activity ? { activities: { [foundry.utils.randomID()]: activity } } : {}),
+    },
+  };
+}
+
 async function getOrCreateWorldSpellItem(
   name: string,
   parsed: ParsedSpell | undefined,
@@ -335,53 +388,7 @@ async function getOrCreateWorldSpellItem(
     }
   }
 
-  // Rich stub for spells not in any compendium
-  const activation = parseSpellActivation(parsed?.castingTime ?? '');
-  const range = parseSpellRange(parsed?.range ?? '');
-  const area = parseSpellArea(parsed?.range ?? '');
-  const duration = parseSpellDuration(parsed?.duration ?? '');
-
-  const properties = new Set<string>(parsed?.components ?? []);
-  if (parsed?.concentration) properties.add('concentration');
-  if (parsed?.ritual) properties.add('ritual');
-
-  const activity = buildSpellActivity(
-    parsed?.attackSave ?? '',
-    parsed?.damageEffect ?? '',
-    activation,
-  );
-
-  let img = '';
-  if (parsed?.imageUrl) {
-    const target = spellImageTarget(name, parsed.imageUrl);
-    img = await ImageStore.store(target.entity, target.name, parsed.imageUrl);
-  }
-
-  const data: Record<string, unknown> = {
-    name: displayName(name),
-    type: 'spell',
-    folder: folderId,
-    ...(img ? { img } : {}),
-    system: {
-      level: parsed?.level ?? 0,
-      school: parsed?.school ?? 'evo',
-      description: { value: parsed?.description ?? '' },
-      activation,
-      range,
-      duration,
-      materials: { value: parsed?.materialDesc ?? '', consumed: false, cost: 0, supply: 0 },
-      properties: [...properties],
-      ...(area
-        ? {
-            target: {
-              template: { type: area.type, size: String(area.size), units: area.units },
-              affects: {},
-            },
-          }
-        : {}),
-      ...(activity ? { activities: { [foundry.utils.randomID()]: activity } } : {}),
-    },
-  };
+  const data = { ...(await buildSpellData(name, parsed)), folder: folderId };
   try {
     const item = await (Item as any).create(data);
     return { id: item?.id ?? '', isNew: true };
@@ -393,27 +400,37 @@ async function getOrCreateWorldSpellItem(
 // ── Item pages ────────────────────────────────────────────────────────────────
 
 /** Create a world item from a D&D Beyond item page; an item of that name in the folder is reused. */
+/** Item data from a D&D Beyond item page (image copied locally), or null when the page has no item. */
+export async function fetchItemPageData(
+  pathname: string,
+  fallbackName: string,
+): Promise<Record<string, unknown> | null> {
+  const html = await BeyondFetcher.fetchPage(`https://www.dndbeyond.com${pathname}`);
+  const parsed = parseItemPage(new DOMParser().parseFromString(html, 'text/html'), fallbackName);
+  if (!parsed) return null;
+  const data = buildItemData(parsed);
+  if (parsed.imageUrl) {
+    const slug = pathname.split('/').filter(Boolean).pop() ?? fallbackName;
+    data.img = await ImageStore.store(`items/${slug}`, 'image', parsed.imageUrl);
+  }
+  return data;
+}
+
 async function importItemPage(
   pathname: string,
   fallbackName: string,
   folderId: string | null,
 ): Promise<string | null> {
   try {
-    const html = await BeyondFetcher.fetchPage(`https://www.dndbeyond.com${pathname}`);
-    const parsed = parseItemPage(new DOMParser().parseFromString(html, 'text/html'), fallbackName);
-    if (!parsed) return null;
+    const data = await fetchItemPageData(pathname, fallbackName);
+    if (!data) return null;
 
     const existing = (game.items as any)?.find(
       (i: any) =>
-        (i.folder?.id ?? null) === folderId && looseName(i.name) === looseName(parsed.name),
+        (i.folder?.id ?? null) === folderId && looseName(i.name) === looseName(data.name as string),
     );
     if (existing) return existing.id;
 
-    const data = buildItemData(parsed);
-    if (parsed.imageUrl) {
-      const slug = pathname.split('/').filter(Boolean).pop() ?? fallbackName;
-      data.img = await ImageStore.store(`items/${slug}`, 'image', parsed.imageUrl);
-    }
     const item = await (Item as any).create({ ...data, folder: folderId });
     return item?.id ?? null;
   } catch (err: any) {
@@ -423,7 +440,10 @@ async function importItemPage(
 }
 
 /** Spell data from the spell's own D&D Beyond page, for spells no compendium has. */
-async function fetchSpellPage(pathname: string, name: string): Promise<ParsedSpell | undefined> {
+export async function fetchSpellPage(
+  pathname: string,
+  name: string,
+): Promise<ParsedSpell | undefined> {
   try {
     const html = await BeyondFetcher.fetchPage(`https://www.dndbeyond.com${pathname}`);
     return SpellParser.parseSpellPage(new DOMParser().parseFromString(html, 'text/html'), name);
@@ -440,7 +460,7 @@ function getSpellFolder(): Promise<string | null> {
 
 // ── Compendium lookup ─────────────────────────────────────────────────────────
 
-function resolvedSpellPackList(): any[] {
+export function resolvedSpellPackList(): any[] {
   const primarySet = new Set(PRIMARY_PACK_MODULES);
   const legacySet = new Set(LEGACY_PACK_MODULES);
 

@@ -79,6 +79,12 @@ describe('spellImageTarget', () => {
       name: 'evocation',
     });
     expect(spellImageTarget('Fireball', url)).toEqual(spellImageTarget('Fire Bolt', url));
+    expect(
+      spellImageTarget(
+        'Catnap',
+        'https://media.dndbeyond.com/media/spell-school-icons/enchantment.svg',
+      ),
+    ).toEqual({ entity: 'spells/schools', name: 'enchantment' });
   });
 
   it('stores a spell specific image under the spell', () => {

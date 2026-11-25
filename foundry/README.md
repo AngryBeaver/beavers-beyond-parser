@@ -13,6 +13,15 @@ Imports content you own on D&D Beyond into Foundry VTT (dnd5e):
   chapters, monsters and spells rewritten to Foundry links.
 - **Monsters** become NPC actors with their actions, traits and spells.
 - **Spells** are linked from your compendiums, or created when no compendium has them.
+- **Sourcebooks** (Compendium sidebar → *Import Sourcebook*) become world compendiums in a folder named after the
+  book, laid out like the official Player's Handbook module: the book's text as journals, **Character Classes**
+  (classes with hit points, proficiencies, features per level, ASIs, scale values and spellcasting; subclasses
+  granting their features), **Character Origins** (species with size, speed, darkvision, traits, resistances and
+  skill choices; backgrounds with ability scores, proficiencies, their feat and starting equipment), **Feats**,
+  **Spells**, **Equipment** and **Actors**. Character creation and the level-up dialogs offer them. Class
+  chapters get dnd5e class and subclass journal pages. Both the 2014 layout (Tasha's, Xanathar's) and the 2024
+  layout (Player's Handbook 2024, Forge of the Artificer) are understood; species and backgrounds only in the
+  2024 layout. What a feature does stays in its description; it is not automated.
 - **Images** (portraits / tokens, maps, artwork) are copied into your Foundry data, so everything works offline.
 
 ## ⚠️ Setup ⚠️

@@ -9,7 +9,7 @@
  *  5. Report differences
  *
  * Prerequisites:
- *   - Foundry running at localhost:14636 with beavers-ai-assistant + beavers-beyond-parser active
+ *   - Foundry running at localhost:14636 with beavers-voice-transcript + beavers-beyond-parser active
  *   - Proxy running at localhost:3001 with a valid CobaltSession
  *   - dnd5e.monsters compendium pack loaded
  *

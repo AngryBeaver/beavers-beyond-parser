@@ -26,11 +26,22 @@ export interface ParsedChapter {
   slug: string;
   pages: ParsedPage[];
   statBlocks: MonsterRef[];
+  /** The chapter's complete article HTML, headings included. */
+  html: string;
 }
 
 export interface ParsedPage {
   name: string;
   content: string;
+  /** Show the page as the dnd5e class or subclass page of this item instead of as text. */
+  item?: ItemPage;
+}
+
+export interface ItemPage {
+  type: 'class' | 'subclass';
+  uuid: string;
+  /** Class pages: the introduction to the subclasses, shown above the list of subclasses. */
+  subclassIntro?: string;
 }
 
 export interface ParsedStatBlock {
