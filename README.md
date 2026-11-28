@@ -11,7 +11,9 @@ A Foundry VTT module that imports D&D Beyond adventures, monsters and spells you
 including local copies of all images.
 
 **Installing and using the module: see [foundry/README.md](./foundry/README.md).** In short: start the proxy
-container with your D&D Beyond session cookie, install the module, paste a D&D Beyond URL.
+container with your D&D Beyond session cookie, install the module, choose a book from your D&D Beyond library.
+
+![Choosing a book from your D&D Beyond library](./foundry/pictures/book-dropdown.png)
 
 ```bash
 docker run -d --name beyond-parser --restart unless-stopped \

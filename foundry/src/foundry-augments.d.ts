@@ -29,5 +29,6 @@ declare const game: BeaversBeyondGame;
 
 interface SettingConfig {
   'beavers-beyond-parser.proxyUrl': string;
+  'beavers-beyond-parser.cobaltSession': string;
   'beavers-beyond-parser.aiSupportEnabled': boolean;
 }

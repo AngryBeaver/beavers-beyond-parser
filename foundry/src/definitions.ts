@@ -2,6 +2,7 @@ export const NAMESPACE = 'beavers-beyond-parser';
 
 export const SETTINGS = {
   PROXY_URL: 'proxyUrl',
+  COBALT_SESSION: 'cobaltSession',
   AI_SUPPORT_ENABLED: 'aiSupportEnabled',
 } as const;
 

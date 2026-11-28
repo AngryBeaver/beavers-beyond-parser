@@ -34,8 +34,6 @@ export interface AiStats {
   calls: number;
   match: number;
   patch: number;
-  iconSuggest: number;
-  iconMiss: number;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────

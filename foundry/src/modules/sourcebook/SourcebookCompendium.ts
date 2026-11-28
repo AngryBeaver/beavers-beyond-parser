@@ -1,5 +1,5 @@
 import { ParsedChapter, ProgressFn } from '../../types.js';
-import { slugify } from '../ImageStore.js';
+import { formatIdentifier } from './Identifier.js';
 import {
   buildSpellData,
   displayName,
@@ -8,6 +8,7 @@ import {
   looseName,
   resolvedSpellPackList,
 } from '../ItemBuilder.js';
+import { BookIcons, IconSource, isDefaultIcon } from './BookIcons.js';
 import { BookPacks, PackKind } from './BookPacks.js';
 import { BookReader } from './BookReader.js';
 import {
@@ -19,7 +20,12 @@ import {
   ItemData,
   subclassItem,
 } from './Dnd5eItems.js';
-import { backgroundItem, speciesItem, speciesTraitItem } from './Dnd5eOrigins.js';
+import {
+  backgroundFeatureItem,
+  backgroundItem,
+  speciesItem,
+  speciesTraitItem,
+} from './Dnd5eOrigins.js';
 import { BookBackground, BookClass, BookFeat, BookFeature, BookSpecies } from './model.js';
 import { ItemSource, PackWriter } from './PackWriter.js';
 import { TraitKeys } from './TraitKeys.js';
@@ -45,6 +51,8 @@ export interface CompendiumResult {
     | 'spells',
     number
   >;
+  /** How the written items got their icons. */
+  icons: Record<IconSource, number>;
   /** Things the book has that could not be turned into items, for the import summary. */
   skipped: string[];
   /** "/magic-items/…" and "/equipment/…" link path → item UUID */
@@ -62,6 +70,8 @@ interface KnownItems {
   feats: Map<string, string>;
   items: Map<string, string>;
   spells: Map<string, string>;
+  /** `${type}:${loose name}` → icon (see BookIcons) */
+  icons: Map<string, string>;
 }
 
 /**
@@ -88,6 +98,7 @@ export class SourcebookCompendium {
       items: 0,
       spells: 0,
     },
+    icons: { compendium: 0, matched: 0, none: 0 },
     skipped: [],
     itemPathToUuid: new Map(),
     spellNameToItemId: new Map(),
@@ -101,6 +112,7 @@ export class SourcebookCompendium {
     private reader: BookReader,
     private known: KnownItems,
     private keys: TraitKeys,
+    private icons: BookIcons,
   ) {}
 
   /** `prune` removes entries of an earlier import this one no longer writes — only for a complete import. */
@@ -111,11 +123,13 @@ export class SourcebookCompendium {
     prune = true,
   ): Promise<CompendiumResult> {
     const reader = BookReader.forChapters(chapters.map((c) => c.html));
+    const known = await knownItems(packs.collections());
     const book = new SourcebookCompendium(
       packs,
       reader,
-      await knownItems(packs.collections()),
+      known,
       await TraitKeys.load(),
+      await BookIcons.load(known.icons),
     );
     const species: BookSpecies[] = [];
     const backgrounds: BookBackground[] = [];
@@ -136,6 +150,7 @@ export class SourcebookCompendium {
     await book.writeOrigins(species, backgrounds);
 
     if (prune) for (const writer of book.writers.values()) await writer.prune();
+    book.result.icons = { ...book.icons.counts };
     return book.result;
   }
 
@@ -145,7 +160,10 @@ export class SourcebookCompendium {
 
   private async writer(kind: PackKind): Promise<PackWriter> {
     if (!this.writers.has(kind)) {
-      this.writers.set(kind, await PackWriter.open(await this.packs.get(kind), this.source));
+      this.writers.set(
+        kind,
+        await PackWriter.open(await this.packs.get(kind), this.source, this.icons),
+      );
     }
     return this.writers.get(kind)!;
   }
@@ -172,7 +190,7 @@ export class SourcebookCompendium {
    */
   private async writeClass(chapter: ParsedChapter, cls: BookClass): Promise<void> {
     const identifier = cls.complete
-      ? slugify(cls.name)
+      ? formatIdentifier(cls.name)
       : this.known.classes.get(looseName(cls.name));
     if (!identifier) {
       // subclasses for a class no installed compendium has (e.g. sidekick classes)
@@ -281,10 +299,18 @@ export class SourcebookCompendium {
           this.result.itemPathToUuid.get(new URL(href, 'https://www.dndbeyond.com').pathname)) ||
         this.known.items.get(looseName(name)) ||
         this.known.items.get(looseName(name.replace(/s$/, '')));
+      // 2014: the background's feature, as the SRD's backgrounds grant theirs
+      const featureUuid = bg.feature
+        ? await origins.write(
+            ['Backgrounds', 'Features'],
+            `bgfeature:${looseName(bg.name)}`,
+            backgroundFeatureItem(bg),
+          )
+        : undefined;
       await origins.write(
         ['Backgrounds'],
         `background:${looseName(bg.name)}`,
-        backgroundItem(bg, { featUuid, itemUuid }, this.keys),
+        backgroundItem(bg, { featUuid, featureUuid, itemUuid }, this.keys),
       );
       this.result.counts.backgrounds++;
     }
@@ -377,6 +403,7 @@ async function knownItems(own: Set<string>): Promise<KnownItems> {
     feats: new Map(),
     items: new Map(),
     spells: new Map(),
+    icons: new Map(),
   };
   for (const pack of resolvedSpellPackList()) {
     if (own.has(pack.collection)) continue;
@@ -386,9 +413,12 @@ async function knownItems(own: Set<string>): Promise<KnownItems> {
         const key = looseName(entry.name ?? '');
         if (!key) continue;
         const uuid = `Compendium.${pack.collection}.Item.${entry._id}`;
+        const iconKey = BookIcons.key(entry.type, entry.name);
+        if (!isDefaultIcon(entry.img) && !known.icons.has(iconKey))
+          known.icons.set(iconKey, entry.img);
         if (entry.type === 'class') {
           if (!known.classes.has(key))
-            known.classes.set(key, entry.system?.identifier || slugify(entry.name));
+            known.classes.set(key, entry.system?.identifier || formatIdentifier(entry.name));
         } else if (entry.type === 'feat' && entry.system?.type?.value === 'feat') {
           if (!known.feats.has(key)) known.feats.set(key, uuid);
         } else if (entry.type === 'spell') {

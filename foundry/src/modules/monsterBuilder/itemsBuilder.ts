@@ -2,6 +2,8 @@ import { ParsedStatBlock } from '../../types.js';
 import { ItemBuilder } from '../ItemBuilder.js';
 import { findInCompendium, lookupImg, AiStats } from '../CompendiumLookup.js';
 import { AiLookup } from '../AiLookup.js';
+import { loadMatcher } from '../icons/IconMatcher.js';
+import { NAMESPACE } from '../../definitions.js';
 import { DAMAGE_TYPE_MAP, SECTION_ACTIVATION, FULL_ABILITY_MAP, AREA_TYPE_MAP } from './maps.js';
 import {
   UsesConfig,
@@ -509,14 +511,20 @@ export async function buildItemsFromEntry(
     for (const item of built) {
       if (!item.img) item.img = fallbackImg;
     }
-  } else if (useAi && aiStats) {
-    progress('AI icon search');
-    const iconType = isMelee || isRanged ? 'weapon' : 'feat';
-    const suggested = await AiLookup.suggestIcon(name, text, aiStats, iconType);
-    if (suggested) {
-      for (const item of built) {
-        if (!item.img) item.img = suggested;
-      }
+  } else {
+    // no compendium item of that name: the Foundry icon whose name fits best, the monster's
+    // name as a hint ("Bite" of a wolf → a wolf's bite rather than any bite)
+    const matcher = await loadMatcher(NAMESPACE);
+    for (const item of built) {
+      if (item.img) continue;
+      const match = matcher.match({
+        name,
+        type:
+          (item.system as any)?.type?.value === 'natural' ? 'natural' : String(item.type ?? 'feat'),
+        hints: actorName ? [actorName] : [],
+        description: text,
+      });
+      if (match) item.img = match.src;
     }
   }
   return built;

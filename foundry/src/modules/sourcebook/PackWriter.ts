@@ -1,4 +1,5 @@
 import { NAMESPACE } from '../../definitions.js';
+import { BookIcons } from './BookIcons.js';
 import { ItemData } from './Dnd5eItems.js';
 
 export interface ItemSource {
@@ -22,10 +23,12 @@ export class PackWriter {
   private constructor(
     private pack: any,
     private source: ItemSource,
+    private icons?: BookIcons,
   ) {}
 
-  static async open(pack: any, source: ItemSource): Promise<PackWriter> {
-    const writer = new PackWriter(pack, source);
+  /** `icons` gives the items written an icon when they have none of their own. */
+  static async open(pack: any, source: ItemSource, icons?: BookIcons): Promise<PackWriter> {
+    const writer = new PackWriter(pack, source, icons);
     const index = await pack.getIndex({ fields: [`flags.${NAMESPACE}.key`] });
     for (const entry of index) {
       const key = entry.flags?.[NAMESPACE]?.key;
@@ -52,6 +55,7 @@ export class PackWriter {
       },
       { inplace: false },
     ) as ItemData;
+    this.icons?.apply(full, folders);
 
     this.written.add(key);
     let id = this.keyToId.get(key);

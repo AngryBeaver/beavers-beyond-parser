@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   imageBaseName,
   isImageUrl,
+  isStandInImage,
   monsterEntity,
   remoteUrl,
   sourceEntity,
@@ -92,5 +93,25 @@ describe('spellImageTarget', () => {
       entity: 'spells/tasha-s-hideous-laughter',
       name: 'icon',
     });
+  });
+});
+
+describe('isStandInImage', () => {
+  it('knows the pictures D&D Beyond shows for things without art', () => {
+    expect(isStandInImage('https://www.dndbeyond.com/attachments/2/665/wondrousitem.jpg')).toBe(
+      true,
+    );
+    expect(isStandInImage('https://www.dndbeyond.com/attachments/2/656/humanoid.jpg')).toBe(true);
+  });
+
+  it('keeps real art', () => {
+    expect(
+      isStandInImage(
+        'https://www.dndbeyond.com/avatars/16420/937/1000/1000/637514193160822447.png',
+      ),
+    ).toBe(false);
+    expect(isStandInImage('https://www.dndbeyond.com/attachments/thumbnails/0/1/map.jpg')).toBe(
+      false,
+    );
   });
 });

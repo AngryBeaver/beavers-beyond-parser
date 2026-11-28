@@ -104,6 +104,22 @@ export interface BookTrait extends BookFeature {
   resistances: string[];
   /** "proficiency in two of the following skills of your choice: …" */
   choices: ProficiencyChoice[];
+  /** Skills granted outright: "You have proficiency in the Athletics skill." */
+  skills?: string[];
+}
+
+/** A 2014 ability score increase: "Your Charisma score increases by 2, and one other … by 1." */
+export interface AbilityIncrease {
+  /** Ability key → increase: { cha: 2 }. */
+  fixed: Record<string, number>;
+  /** Points of +1 the player places freely. */
+  points: number;
+}
+
+/** "Common and two other languages of your choice" → names ["Common"], choices 2. */
+export interface LanguageGrant {
+  names: string[];
+  choices: number;
 }
 
 /** A species ("Changeling") with its stat block and its traits. */
@@ -122,6 +138,10 @@ export interface BookSpecies {
   darkvision: number;
   /** Traits, all gained at character creation (level 0). */
   traits: BookTrait[];
+  /** 2014 species raise ability scores themselves; 2024 species leave that to the background. */
+  abilityIncrease?: AbilityIncrease;
+  /** 2014 species grant languages; in 2024 the background does. */
+  languages?: LanguageGrant;
 }
 
 /** One part of a background's equipment option "(A) Dagger, 2 Pouches, 16 GP". */
@@ -131,7 +151,7 @@ export type BookEquipment =
   /** "Artisan's Tools (same as above)": a kind of tool, not a specific one. */
   | { kind: 'tool'; name: string };
 
-/** A 2024 background: ability scores, feat, proficiencies and equipment. */
+/** A background: ability scores and feat (2024) or feature (2014), proficiencies and equipment. */
 export interface BookBackground {
   name: string;
   description: string;
@@ -148,6 +168,12 @@ export interface BookBackground {
   equipment: BookEquipment[];
   /** Gold pieces of option B: "50". */
   wealth: string;
+  /** 2014: "plus your choice of one from among Arcana, Nature, and Religion". */
+  skillChoices?: ProficiencyChoice[];
+  /** 2014: the background's feature ("Feature: House Connections") instead of a feat. */
+  feature?: BookFeature;
+  /** 2014: the languages it states; 2024 backgrounds give Common and two standard languages. */
+  languages?: LanguageGrant;
 }
 
 export interface BookChapter {

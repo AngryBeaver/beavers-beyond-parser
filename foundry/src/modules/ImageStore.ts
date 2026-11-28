@@ -1,4 +1,5 @@
 import { NAMESPACE, SETTINGS } from '../definitions.js';
+import { BeyondFetcher } from './BeyondFetcher.js';
 
 /** Folder inside the Foundry user data directory that holds every local image copy. */
 export const IMAGE_ROOT = 'beyond';
@@ -49,6 +50,18 @@ function pathSegments(url: string): string[] {
 /** True when a link target is an image file (lightbox links to full-size maps and handouts). */
 export function isImageUrl(url: string): boolean {
   return IMAGE_URL_RE.test(pathSegments(url).pop() ?? '');
+}
+
+/**
+ * True for the pictures D&D Beyond shows when something has no art of its own: one per item kind
+ * or creature type, all under /attachments/2/ — "…/attachments/2/665/wondrousitem.jpg",
+ * "…/2/664/weapon.jpg", "…/2/656/humanoid.jpg". Seventy items of one book sharing the same
+ * wondrous item picture say nothing; such an item is better off with a matching icon.
+ */
+export function isStandInImage(url: string): boolean {
+  return /(^|\.)dndbeyond\.com\/attachments\/2\/\d+\/[a-z-]+\.(jpe?g|png)$/i.test(
+    url.replace(/^https?:\/\//, '').split(/[?#]/)[0],
+  );
 }
 
 /** File name of an image URL without directories and extension, e.g. "map-1-1-cragmaw-hideout". */
@@ -244,10 +257,13 @@ export class ImageStore {
       '',
     );
     if (!proxyUrl) throw new ProxyError('proxy URL not set');
+    const headers = BeyondFetcher.proxyHeaders();
 
     let response: Response;
     try {
-      response = await fetch(`${proxyUrl}/image?url=${encodeURIComponent(src)}`);
+      response = await fetch(`${proxyUrl}/image?url=${encodeURIComponent(src)}`, {
+        headers,
+      });
     } catch {
       throw new ProxyError('proxy not reachable');
     }

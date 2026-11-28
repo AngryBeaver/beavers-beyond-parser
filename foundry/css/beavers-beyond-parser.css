@@ -246,3 +246,123 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+/* ── Book picker (Import Adventure / Import Sourcebook) ─────────────────────── */
+
+#beavers-beyond-parser .bbp-picker {
+  margin-bottom: 8px;
+}
+
+#beavers-beyond-parser .bbp-picker-current {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: auto;
+  min-height: 72px;
+  padding: 6px 12px 6px 6px;
+  text-align: left;
+}
+
+#beavers-beyond-parser .bbp-picker-current img {
+  width: 49px;
+  height: 64px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: none;
+  flex-shrink: 0;
+}
+
+#beavers-beyond-parser .bbp-picker-label {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+#beavers-beyond-parser .bbp-picker-title {
+  font-size: 1.1em;
+  font-weight: bold;
+}
+
+#beavers-beyond-parser .bbp-picker-type {
+  font-size: 0.85em;
+  opacity: 0.7;
+}
+
+#beavers-beyond-parser .bbp-picker.open .bbp-picker-current {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+#beavers-beyond-parser .bbp-picker-panel {
+  border: 1px solid var(--color-border, #7a7971);
+  border-top: none;
+  border-radius: 0 0 4px 4px;
+  padding: 8px;
+}
+
+#beavers-beyond-parser .bbp-picker-panel[hidden] {
+  display: none;
+}
+
+#beavers-beyond-parser .bbp-picker-filter {
+  width: 100%;
+  margin-bottom: 8px;
+}
+
+#beavers-beyond-parser .bbp-picker-list {
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+#beavers-beyond-parser .bbp-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+#beavers-beyond-parser .bbp-picker-book {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  height: auto;
+  padding: 6px 4px;
+  line-height: 1.2;
+  font-size: 0.85em;
+  white-space: normal;
+}
+
+#beavers-beyond-parser .bbp-picker-book img {
+  width: 98px;
+  height: 128px;
+  object-fit: cover;
+  border-radius: 3px;
+  border: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+#beavers-beyond-parser .bbp-picker-book span {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: center;
+}
+
+#beavers-beyond-parser .bbp-picker-book.selected {
+  outline: 2px solid var(--color-warm-2, #ee9b3a);
+}
+
+#beavers-beyond-parser .bbp-picker-book[hidden] {
+  display: none;
+}
+
+#beavers-beyond-parser .bbp-picker-book small {
+  font-size: var(--font-size-11, 11px);
+  opacity: 0.7;
+}

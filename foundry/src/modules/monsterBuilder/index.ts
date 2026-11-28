@@ -55,7 +55,7 @@ export class NpcBuilder {
   }> {
     const monsterPathToActorId = new Map<string, string>();
     const emptySpellMap = new Map<string, string>();
-    const aiStats: AiStats = { calls: 0, match: 0, patch: 0, iconSuggest: 0, iconMiss: 0 };
+    const aiStats: AiStats = { calls: 0, match: 0, patch: 0 };
 
     const monsterRefMap = new Map<string, string>();
 
@@ -194,7 +194,7 @@ export class NpcBuilder {
       const statBlocks = parser.extractAll(doc);
       if (statBlocks.length === 0) return null;
       const sb = statBlocks[0];
-      const aiStats: AiStats = { calls: 0, match: 0, patch: 0, iconSuggest: 0, iconMiss: 0 };
+      const aiStats: AiStats = { calls: 0, match: 0, patch: 0 };
       const started = performance.now();
       const actorData = await buildActorData(sb, null, new Map(), undefined, aiStats, skipAi);
       return {
@@ -215,7 +215,7 @@ export class NpcBuilder {
     doc?: Document,
     sourceUrl = '',
   ): Promise<{ aiStats: AiStats }> {
-    const aiStats: AiStats = { calls: 0, match: 0, patch: 0, iconSuggest: 0, iconMiss: 0 };
+    const aiStats: AiStats = { calls: 0, match: 0, patch: 0 };
     const folderId = await findOrCreateDndBeyondActorFolder();
     await localizeImages(sb, sb.monsterHref || sourceUrl);
     const { spellNameToItemId } = await ItemBuilder.importAllSpells([sb], doc);

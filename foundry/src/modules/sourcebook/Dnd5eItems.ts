@@ -1,4 +1,5 @@
-import { slugify } from '../ImageStore.js';
+import { formatIdentifier } from './Identifier.js';
+import { FeatureUses, featureUses } from './FeatureUses.js';
 import { levelsWith } from './ClassTable.js';
 import { BookClass, BookFeat, BookFeature, BookSubclass, ProgressionTable } from './model.js';
 import { TraitKeys } from './TraitKeys.js';
@@ -26,6 +27,12 @@ const SUBCLASS_CHOICE = /^.+ subclass$/i;
 export const isAdvancementFeature = (feature: BookFeature): boolean =>
   ABILITY_SCORE_IMPROVEMENT.test(feature.name) || SUBCLASS_CHOICE.test(feature.name);
 
+/** `system.uses` when the rules text describes limited uses. */
+export function usesOf(html: string): { uses?: FeatureUses } {
+  const uses = featureUses(html);
+  return uses ? { uses } : {};
+}
+
 export function featureItem(feature: BookFeature, owner: string): ItemData {
   return {
     name: feature.name,
@@ -33,7 +40,8 @@ export function featureItem(feature: BookFeature, owner: string): ItemData {
     system: {
       description: { value: feature.html },
       type: { value: 'class', subtype: '' },
-      identifier: slugify(feature.name),
+      identifier: formatIdentifier(feature.name),
+      ...usesOf(feature.html),
       prerequisites: { level: feature.level },
       requirements: `${owner} ${feature.level}`,
     },
@@ -47,7 +55,8 @@ export function featItem(feat: BookFeat): ItemData {
     system: {
       description: { value: feat.html },
       type: { value: 'feat', subtype: feat.subtype },
-      identifier: slugify(feat.name),
+      identifier: formatIdentifier(feat.name),
+      ...usesOf(feat.html),
       prerequisites: { level: feat.level },
       requirements: feat.prerequisite,
     },
@@ -64,7 +73,7 @@ export function subclassItem(
     type: 'subclass',
     system: {
       description: { value: sub.description },
-      identifier: slugify(sub.name),
+      identifier: formatIdentifier(sub.name),
       classIdentifier,
       advancement: advancements(itemGrants(grants)),
     },
@@ -194,7 +203,7 @@ function scaleValueAdvancements(table: ProgressionTable | null): ItemData[] {
       type: 'ScaleValue',
       title: column,
       configuration: {
-        identifier: slugify(column),
+        identifier: formatIdentifier(column),
         type: numeric ? 'number' : 'string',
         distance: { units: '' },
         scale,

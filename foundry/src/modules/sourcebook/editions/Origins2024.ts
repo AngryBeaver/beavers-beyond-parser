@@ -22,7 +22,7 @@ import { abilitiesIn, COUNT_WORDS, listIn } from './RulesEdition.js';
  *        <p><strong>Feat:</strong> Aberrant Dragonmark …</p> … </div>
  */
 
-const SIZES: Record<string, string> = {
+export const SIZES: Record<string, string> = {
   tiny: 'tiny',
   small: 'sm',
   medium: 'med',
@@ -114,12 +114,16 @@ function labelledLines(block: Element): (label: string) => string {
 
 /**
  * Traits start with a bold italic name ("Shape-Shifter."); the paragraphs after one belong to
- * it, including options in plain bold ("Beasthide.").
+ * it, including options in plain bold ("Beasthide."). Paragraphs before the first trait are left
+ * out. `leadOf` finds the name of a trait at the start of a paragraph.
  */
-function traitsIn(elements: Element[]): BookTrait[] {
+export function traitsIn(
+  elements: Element[],
+  leadOf: (el: Element) => Element | null = traitLead,
+): BookTrait[] {
   const traits: { name: string; parts: Element[] }[] = [];
   for (const el of elements) {
-    const lead = traitLead(el);
+    const lead = leadOf(el);
     if (lead) {
       const first = el.cloneNode(true) as Element;
       first.firstElementChild?.remove();
@@ -140,9 +144,18 @@ const count = (word: string): number => parseInt(word, 10) || COUNT_WORDS[word.t
  * What a trait grants for good: resistances and proficiency choices. A proficiency that changes
  * with each Long Rest ("Skill Versatility") is left to the player.
  */
-function grantsIn(text: string): Pick<BookTrait, 'resistances' | 'choices'> {
-  const resistances = Array.from(text.matchAll(/Resistance to (\w+) damage/gi), (m) => m[1]);
-  if (/Long Rest/i.test(text)) return { resistances, choices: [] };
+export function grantsIn(text: string): Pick<BookTrait, 'resistances' | 'choices' | 'skills'> {
+  // "Resistance to Poison damage" (2024), "resistance against poison damage" (2014)
+  const resistances = Array.from(
+    text.matchAll(/Resistance (?:to|against) (\w+) damage/gi),
+    (m) => m[1][0].toUpperCase() + m[1].slice(1).toLowerCase(),
+  );
+  // "You have proficiency in the Athletics skill."
+  const skills = Array.from(
+    text.matchAll(/proficiency in the ([A-Z][\w ]*?) skill\b/g),
+    (m) => m[1],
+  );
+  if (/Long Rest/i.test(text)) return { resistances, choices: [], skills };
 
   const choices: ProficiencyChoice[] = [];
   // "proficiency in two of the following skills of your choice: Deception, …, or Persuasion."
@@ -153,7 +166,7 @@ function grantsIn(text: string): Pick<BookTrait, 'resistances' | 'choices'> {
   if (!listed && anySkill) choices.push({ trait: 'skills', count: count(anySkill[1]), names: [] });
   const anyTool = /\b(\w+) tool proficienc/i.exec(text);
   if (anyTool) choices.push({ trait: 'tool', count: count(anyTool[1]), names: [] });
-  return { resistances, choices };
+  return { resistances, choices, skills };
 }
 
 function traitLead(el: Element): Element | null {
@@ -163,7 +176,7 @@ function traitLead(el: Element): Element | null {
   return boldItalic && textOf(el).startsWith(textOf(lead)) ? lead : null;
 }
 
-function linksIn(block: Element): Map<string, string> {
+export function linksIn(block: Element): Map<string, string> {
   return new Map(
     Array.from(block.querySelectorAll('a[href]'), (a) => [
       looseKey(textOf(a)),

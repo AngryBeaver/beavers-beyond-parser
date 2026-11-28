@@ -18,6 +18,7 @@ import {
   spellAbilityIn,
   weaponsIn,
 } from './RulesEdition.js';
+import { readBackgrounds2014, readSpecies2014 } from './Origins2014.js';
 
 /** "3rd-level Rune Knight feature", "1st-level ranger feature, which replaces …" */
 const FEATURE_MARKER = /^(\d+)(?:st|nd|rd|th)-level (.+?) feature\b/i;
@@ -45,8 +46,14 @@ interface MarkedFeature {
 export class Edition2014 implements RulesEdition {
   readonly version = '2014' as const;
 
+  /** Class features marked "3rd-level … feature", races with an "Ability Score Increase" trait, or
+   * backgrounds with a "Feature: …" — books with races only (Volo's) are 2014 books as well. */
   recognizes(article: Article): boolean {
-    return article.headings.some((h) => FEATURE_MARKER.test(firstLineOf(h)));
+    return (
+      article.headings.some(
+        (h) => FEATURE_MARKER.test(firstLineOf(h)) || /^Feature: /i.test(textOf(h)),
+      ) || /Ability Score Increase\.\s*Your \w+ score increases by \d/i.test(article.text)
+    );
   }
 
   readClass(article: Article): BookClass | null {
@@ -104,16 +111,13 @@ export class Edition2014 implements RulesEdition {
     };
   }
 
-  /**
-   * 2014 books describe races and backgrounds in prose ("Ability Score Increase.", "Languages.")
-   * that differs from book to book; they stay journal text.
-   */
-  readSpecies(): BookSpecies[] {
-    return [];
+  /** Races ("Ability Score Increase.", "Languages." traits) and their subraces: see Origins2014. */
+  readSpecies(article: Article): BookSpecies[] {
+    return readSpecies2014(article);
   }
 
-  readBackgrounds(): BookBackground[] {
-    return [];
+  readBackgrounds(article: Article): BookBackground[] {
+    return readBackgrounds2014(article);
   }
 
   readFeats(article: Article): BookFeat[] {

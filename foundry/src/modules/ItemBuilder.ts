@@ -1,11 +1,12 @@
 import { ParsedChapter, ParsedSpell, ParsedStatBlock, ProgressFn } from '../types.js';
-import { PRIMARY_PACK_MODULES, LEGACY_PACK_MODULES } from '../definitions.js';
+import { NAMESPACE, PRIMARY_PACK_MODULES, LEGACY_PACK_MODULES } from '../definitions.js';
 import { StatBlockParser } from './StatBlockParser.js';
 import { SpellParser } from './SpellParser.js';
-import { ImageStore, spellImageTarget } from './ImageStore.js';
+import { ImageStore, isStandInImage, spellImageTarget } from './ImageStore.js';
 import { importFolder } from './ImportFolders.js';
 import { BeyondFetcher } from './BeyondFetcher.js';
 import { buildItemData, parseItemPage } from './ItemPageParser.js';
+import { loadMatcher } from './icons/IconMatcher.js';
 
 /**
  * Key for comparing spell names. Stat blocks write "Heroes’ Feast", link slugs give
@@ -305,6 +306,32 @@ async function importAllSpellsInternal(
 
 // ── World item creation ───────────────────────────────────────────────────────
 
+const SCHOOL_NAMES: Record<string, string> = {
+  abj: 'abjuration',
+  con: 'conjuration',
+  div: 'divination',
+  enc: 'enchantment',
+  evo: 'evocation',
+  ill: 'illusion',
+  nec: 'necromancy',
+  trs: 'transmutation',
+};
+
+/** A Foundry icon for a spell, or '' when none fits well enough. */
+async function spellIcon(name: string, parsed: ParsedSpell): Promise<string> {
+  const matcher = await loadMatcher(NAMESPACE);
+  const description = new DOMParser().parseFromString(parsed.description ?? '', 'text/html').body
+    .textContent;
+  return (
+    matcher.match({
+      name: /[A-Z]/.test(name) ? name : displayName(name),
+      type: 'spell',
+      hints: [SCHOOL_NAMES[parsed.school ?? ''] ?? ''].filter(Boolean),
+      description: description ?? '',
+    })?.src ?? ''
+  );
+}
+
 /** Item data for a spell no compendium has, from whatever its D&D Beyond page gave us. */
 export async function buildSpellData(
   name: string,
@@ -328,7 +355,10 @@ export async function buildSpellData(
   let img = '';
   if (parsed?.imageUrl) {
     const target = spellImageTarget(name, parsed.imageUrl);
-    img = await ImageStore.store(target.entity, target.name, parsed.imageUrl);
+    // D&D Beyond shows most spells with their school's symbol only: a spell that fits an icon
+    // better (the one official content gives it, or one its name and text point to) takes that
+    if (target.entity === 'spells/schools') img = await spellIcon(name, parsed);
+    img ||= await ImageStore.store(target.entity, target.name, parsed.imageUrl);
   }
 
   return {
@@ -409,7 +439,7 @@ export async function fetchItemPageData(
   const parsed = parseItemPage(new DOMParser().parseFromString(html, 'text/html'), fallbackName);
   if (!parsed) return null;
   const data = buildItemData(parsed);
-  if (parsed.imageUrl) {
+  if (parsed.imageUrl && !isStandInImage(parsed.imageUrl)) {
     const slug = pathname.split('/').filter(Boolean).pop() ?? fallbackName;
     data.img = await ImageStore.store(`items/${slug}`, 'image', parsed.imageUrl);
   }

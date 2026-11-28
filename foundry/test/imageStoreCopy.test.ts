@@ -43,7 +43,7 @@ beforeEach(() => {
     applications: { apps: { FilePicker: { implementation: FilePicker } } },
     utils: { getRoute: (p: string) => `/${p}` },
   });
-  vi.stubGlobal('game', { settings: { get: () => 'http://proxy' } });
+  vi.stubGlobal('game', { user: { isGM: true }, settings: { get: () => 'http://proxy' } });
   vi.stubGlobal('ui', { notifications: { warn: vi.fn() } });
   vi.stubGlobal(
     'fetch',
@@ -108,6 +108,13 @@ describe('ImageStore.store', () => {
     expect(await store.store('monsters/16907-goblin', 'portrait', GOBLIN_V1)).toBe(GOBLIN_V1);
     expect(await store.store('monsters/1-orc', 'portrait', GOBLIN_V2)).toBe(GOBLIN_V2);
     expect((globalThis as any).ui.notifications.warn).toHaveBeenCalledTimes(1);
+  });
+
+  it('never asks the proxy for a player', async () => {
+    (globalThis as any).game.user.isGM = false;
+    const store = await loadStore();
+    await store.store('monsters/16907-goblin', 'portrait', GOBLIN_V1).catch(() => undefined);
+    expect(downloads).toEqual([]);
   });
 
   it('leaves images that are already local untouched', async () => {
