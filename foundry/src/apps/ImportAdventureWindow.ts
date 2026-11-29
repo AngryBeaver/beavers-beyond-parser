@@ -3,6 +3,14 @@ import { importAdventure } from '../modules/AdventureImporter.js';
 import { AiLookup } from '../modules/AiLookup.js';
 import { estimateCost } from '../modules/AiCostEstimate.js';
 import { LibrarySource, loadLibrary } from '../modules/BeyondLibrary.js';
+import type { AdventureImportResult } from '../modules/AdventureImporter.js';
+
+/** What the window shows once an import finished. */
+interface ImportSummary {
+  title: string;
+  rows: { label: string; count: number }[];
+  notes: string[];
+}
 
 export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsApplicationMixin(
   foundry.applications.api.ApplicationV2,
@@ -15,6 +23,8 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
       import: ImportAdventureWindow._onImport,
       togglePicker: ImportAdventureWindow._onTogglePicker,
       pickSource: ImportAdventureWindow._onPickSource,
+      importAnother: ImportAdventureWindow._onImportAnother,
+      closeWindow: ImportAdventureWindow._onCloseWindow,
     },
   };
 
@@ -49,6 +59,8 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
   }
 
   async _prepareContext(_options: object): Promise<object> {
+    if (this._summary) return { sourcebook: this._sourcebook, summary: this._summary };
+
     const proxyUrl = ((game.settings.get(NAMESPACE, SETTINGS.PROXY_URL) ?? '') as string).replace(
       /\/$/,
       '',
@@ -95,12 +107,22 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
       })
       .catch((err: Error) => (this._libraryError = err.message))
       .finally(() => {
-        if (this.rendered && !this._importing) void this.render();
+        // Read once per session: on reopening, the library arrives while the window is still
+        // in its first render, which shows "Reading…". Render once more when that one is done.
+        if (this._importing) return;
+        if (this.rendered) void this.render();
+        else this._renderLibrary = true;
       });
   }
 
+  private _renderLibrary = false;
+
   _onRender(context: object, options: object): void {
     super._onRender?.(context, options);
+    if (this._renderLibrary) {
+      this._renderLibrary = false;
+      if (!this._importing) void this.render();
+    }
     const root = this.element as HTMLElement;
     const filter = root.querySelector<HTMLInputElement>('.bbp-picker-filter');
     filter?.addEventListener('input', () => {
@@ -156,6 +178,20 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
 
   private _importing = false;
 
+  /** Set when an import finished: the window shows it instead of the form. */
+  private _summary: ImportSummary | null = null;
+
+  /** Back to the form for the next book. */
+  static _onImportAnother(this: ImportAdventureWindow): void {
+    this._summary = null;
+    this._selected = null;
+    void this.render();
+  }
+
+  static _onCloseWindow(this: ImportAdventureWindow): void {
+    void this.close();
+  }
+
   /** While an import runs the button is replaced by a progress bar, so it cannot be started twice. */
   private _setImporting(importing: boolean): void {
     this._importing = importing;
@@ -201,24 +237,45 @@ export class ImportAdventureWindow extends (foundry.applications.api.HandlebarsA
         },
       });
 
-      const { chapters, journals, pages, actorsCreated, aiStats } = result;
-      const c = result.compendium?.counts;
-      const compendiumPart = c
-        ? ` | Compendium: ${c.classes} class(es), ${c.subclasses} subclass(es), ${c.features} feature(s), ${c.species} species, ${c.backgrounds} background(s), ${c.feats} feat(s), ${c.items} item(s), ${c.spells} spell(s)`
-        : '';
-
-      const aiPart =
-        aiStats.calls > 0
-          ? ` | AI: ${aiStats.calls} calls, ${aiStats.match} semantic match, ${aiStats.patch} patched`
-          : '';
-      this._setStatus(
-        `Done — ${chapters} chapter(s), ${journals} journal(s), ${pages} page(s), ${actorsCreated} actor(s)${compendiumPart}${aiPart}.`,
-      );
+      this._summary = summaryOf(result);
     } catch (err: any) {
       this._setStatus(`Error: ${err.message}`);
       ui.notifications?.error(`Import failed: ${err.message}`);
     } finally {
       this._setImporting(false);
     }
+    if (this._summary) void this.render();
   }
+}
+
+function summaryOf(result: AdventureImportResult): ImportSummary {
+  const c = result.compendium?.counts;
+  const rows = [
+    { label: 'Chapters', count: result.chapters },
+    { label: 'Journals', count: result.journals },
+    { label: 'Pages', count: result.pages },
+    { label: 'Actors', count: result.actorsCreated },
+    ...(c
+      ? [
+          { label: 'Classes', count: c.classes },
+          { label: 'Subclasses', count: c.subclasses },
+          { label: 'Class features', count: c.features },
+          { label: 'Species', count: c.species },
+          { label: 'Backgrounds', count: c.backgrounds },
+          { label: 'Feats', count: c.feats },
+          { label: 'Items', count: c.items },
+          { label: 'Spells', count: c.spells },
+        ]
+      : []),
+  ].filter((r) => r.count > 0);
+  const { aiStats } = result;
+  const notes = [
+    ...(result.compendium ? [`In the compendium folder “${result.compendium.folder}”.`] : []),
+    ...(aiStats.calls > 0
+      ? [`AI: ${aiStats.calls} calls, ${aiStats.match} semantic matches, ${aiStats.patch} patched.`]
+      : []),
+    ...result.skippedChapters.map((ch) => `Skipped (not in your library): ${ch}`),
+    ...(result.compendium?.skipped ?? []).map((what) => `Not imported: ${what}`),
+  ];
+  return { title: result.title, rows, notes };
 }

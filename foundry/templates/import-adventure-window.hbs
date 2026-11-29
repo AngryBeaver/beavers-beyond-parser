@@ -1,5 +1,31 @@
 <form class="standard-form">
 
+  {{#if summary}}
+  <div class="bbp-done">
+    <i class="fa-solid fa-circle-check bbp-done-icon"></i>
+    <h3>{{summary.title}} imported</h3>
+    {{#if summary.rows.length}}
+    <dl class="bbp-done-counts">
+      {{#each summary.rows}}<dt>{{this.label}}</dt><dd>{{this.count}}</dd>{{/each}}
+    </dl>
+    {{/if}}
+    {{#if summary.notes.length}}
+    <ul class="bbp-done-notes">
+      {{#each summary.notes}}<li>{{this}}</li>{{/each}}
+    </ul>
+    {{/if}}
+  </div>
+  <div class="bbp-done-actions">
+    <button type="button" data-action="importAnother">
+      <i class="fas fa-rotate-left"></i> Import another {{#if sourcebook}}sourcebook{{else}}adventure{{/if}}
+    </button>
+    <button type="button" data-action="closeWindow">
+      <i class="fas fa-check"></i> Close
+    </button>
+  </div>
+  {{else}}
+
+
   {{#if proxyAvailable}}
   <div class="bbp-picker">
     <button type="button" class="bbp-picker-current" data-action="togglePicker" {{#unless library}}disabled{{/unless}}>
@@ -93,6 +119,8 @@
   <button type="button" data-action="import" class="bbp-full-btn">
     <i class="fas fa-file-import"></i> Import {{#if sourcebook}}Sourcebook{{else}}Adventure{{/if}}
   </button>
+  {{/if}}
+
   {{/if}}
 
 </form>

@@ -50,7 +50,11 @@ pnpm docker:down       # stop it
 
 ## Releasing a new version
 
-Push a commit to the default branch whose message starts with `release v` followed by a semver, e.g.:
+First add the version's section to [`CHANGELOG.md`](./CHANGELOG.md) (`## 0.2.0`). It becomes the text of the
+GitHub release, which foundryvtt.com links to as the release notes. Without it the release stops before anything
+is built.
+
+Then push a commit to the default branch whose message starts with `release v` followed by a semver, e.g.:
 
 ```
 release v0.2.0

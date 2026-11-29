@@ -366,3 +366,56 @@
   font-size: var(--font-size-11, 11px);
   opacity: 0.7;
 }
+
+/* ── Import finished ────────────────────────────────────────────────────────── */
+
+#beavers-beyond-parser .bbp-done {
+  text-align: center;
+  padding: 8px 4px 0;
+}
+
+#beavers-beyond-parser .bbp-done-icon {
+  font-size: 2.5em;
+  color: #16a34a;
+}
+
+#beavers-beyond-parser .bbp-done h3 {
+  margin: 8px 0 12px;
+  border: none;
+}
+
+#beavers-beyond-parser .bbp-done-counts {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 2px 16px;
+  margin: 0 0 12px;
+}
+
+#beavers-beyond-parser .bbp-done-counts dt {
+  text-align: right;
+  color: var(--color-text-dark-secondary, #666);
+}
+
+#beavers-beyond-parser .bbp-done-counts dd {
+  text-align: left;
+  margin: 0;
+  font-weight: bold;
+}
+
+#beavers-beyond-parser .bbp-done-notes {
+  text-align: left;
+  font-size: 0.85em;
+  max-height: 10em;
+  overflow-y: auto;
+  margin: 0 0 8px;
+}
+
+#beavers-beyond-parser .bbp-done-actions {
+  display: flex;
+  gap: 8px;
+}
+
+#beavers-beyond-parser .bbp-done-actions button {
+  flex: 1;
+}

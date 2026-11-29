@@ -46,6 +46,22 @@ jobs:
           echo "tag=$VERSION" >> $GITHUB_OUTPUT
           echo "num=${VERSION#v}" >> $GITHUB_OUTPUT
 
+      # The release text is this version's section of CHANGELOG.md ("## 1.2.3" up to the next "## ").
+      # Checked before anything is built, so a release never goes out without its notes.
+      - name: Release notes from CHANGELOG.md
+        env:
+          NUM: ${{ steps.version.outputs.num }}
+        run: |
+          awk -v v="$NUM" '
+            /^## / { if (found) exit; found = ($2 == v); next }
+            found { print }
+          ' CHANGELOG.md | sed -e '/./,$!d' > release-notes.md
+          if [ ! -s release-notes.md ]; then
+            echo "CHANGELOG.md has no section \"## $NUM\". Add it before releasing."
+            exit 1
+          fi
+          cat release-notes.md
+
       - uses: pnpm/action-setup@v4
 
       - uses: actions/setup-node@v4
@@ -81,7 +97,7 @@ jobs:
           tag_name: ${{ steps.version.outputs.tag }}
           name: ${{ steps.version.outputs.tag }}
           make_latest: true
-          generate_release_notes: true
+          body_path: release-notes.md
           files: |
             foundry/package/beavers-beyond-parser.zip
             foundry/package/module.json
