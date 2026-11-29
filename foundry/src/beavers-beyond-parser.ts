@@ -82,7 +82,9 @@ async function editCobaltSession(): Promise<void> {
   });
   if (typeof value !== 'string') return; // closed
   await game.settings.set(NAMESPACE, SETTINGS.COBALT_SESSION, value.trim());
-  ui.notifications?.info(value.trim() ? 'CobaltSession saved in this browser.' : 'CobaltSession removed.');
+  ui.notifications?.info(
+    value.trim() ? 'CobaltSession saved in this browser.' : 'CobaltSession removed.',
+  );
 }
 
 const BBP_SOCKET = `module.${NAMESPACE}`;
