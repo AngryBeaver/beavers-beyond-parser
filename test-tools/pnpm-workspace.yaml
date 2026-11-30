@@ -1,8 +1,0 @@
-# Standalone from the repo's workspace: these tools depend on a sibling checkout
-# (../../beavers-discord-transcript/client) that CI does not have.
-packages:
-  - .
-
-# Only install package versions that have been published for at least 2 weeks (in minutes),
-# so malicious releases have time to be detected and pulled from the registry.
-minimumReleaseAge: 20160

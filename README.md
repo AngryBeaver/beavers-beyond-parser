@@ -28,7 +28,6 @@ docker run -d --name beyond-parser --restart unless-stopped \
 |---|---|
 | [`foundry/`](./foundry) | The Foundry VTT module |
 | [`proxy-parser/`](./proxy-parser) | Node.js proxy — fetches D&D Beyond pages and images server-side (browsers are blocked by CORS). Published as the `angrybeaver/beyond-parser` Docker image |
-| [`test-tools/`](./test-tools) | Scripts that validate imported monsters against the dnd5e compendiums |
 
 ## Building from source
 
